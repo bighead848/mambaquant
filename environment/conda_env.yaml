@@ -1,0 +1,21 @@
+name: qmamba-repro
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pytorch=2.2
+  - torchvision=0.17
+  - pytorch-cuda=12.1
+  - numpy
+  - scipy
+  - pandas
+  - matplotlib
+  - pyyaml
+  - tqdm
+  - pip
+  - pip:
+      - timm==1.0.15
+      - einops
+      - fvcore

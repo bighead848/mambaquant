@@ -1,0 +1,11 @@
+torch
+ torchvision
+ timm
+ numpy
+ scipy
+ pyyaml
+ matplotlib
+ pandas
+ tqdm
+ einops
+ fvcore

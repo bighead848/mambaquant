@@ -1,0 +1,4 @@
+stage: 3
+weights_bit: 6
+activations_bit: 4
+quantizer: uniform

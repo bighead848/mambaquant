@@ -1,0 +1,4 @@
+model: vim_s
+stage: 1
+precision: fp32
+dataset: imagenet
