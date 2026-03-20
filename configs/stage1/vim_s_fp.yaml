@@ -1,0 +1,27 @@
+stage: stage1_fp_baseline
+model:
+  variant: Vim-S
+  name: vim_small_patch16_224_bimambav2_final_pool_mean_abs_pos_embed_with_midclstok_div2
+  num_classes: 1000
+
+data:
+  dataset: imagenet
+  root: ""
+  image_size: 224
+  batch_size: 64
+  num_workers: 8
+  eval_crop_ratio: 0.875
+
+runtime:
+  device: cuda
+  seed: 3407
+  dry_run: false
+  max_batches: null
+  print_freq: 10
+
+paths:
+  checkpoint: ""
+  output_dir: results
+  metrics_dir: results/metrics
+  logs_dir: results/logs
+  vim_root: third_party/Vim
