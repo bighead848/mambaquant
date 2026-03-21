@@ -23,19 +23,6 @@ DEFAULT_CONFIG = REPO_ROOT / "configs/stage1/vim_s_fp.yaml"
 DEFAULT_METRICS_NAME = "vim_s_fp_metrics.json"
 
 
-class DryRunFallbackModel(nn.Module):
-    def __init__(self, image_size: int, num_classes: int) -> None:
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.AdaptiveAvgPool2d((1, 1)),
-            nn.Flatten(),
-            nn.Linear(3, num_classes),
-        )
-
-    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
-        return self.net(inputs)
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Stage 1 Vim-S floating-point evaluation runner")
     parser.add_argument("--config", type=str, default=str(DEFAULT_CONFIG), help="Path to YAML config")
@@ -183,34 +170,17 @@ def build_eval_dataset(config: dict[str, Any], dry_run: bool, logger: logging.Lo
     return dataset, type(dataset).__name__
 
 
-def build_model(
-    config: dict[str, Any],
-    device: torch.device,
-    logger: logging.Logger,
-    dry_run: bool,
-) -> tuple[nn.Module, str]:
+def build_model(config: dict[str, Any], device: torch.device, logger: logging.Logger) -> nn.Module:
     vim_root = Path(resolve_path(config["paths"].get("vim_root", "third_party/Vim")))
+    _, timm_models = bootstrap_vim(vim_root)
     model_name = config["model"]["name"]
     num_classes = config["model"].get("num_classes", 1000)
     image_size = config["data"]["image_size"]
-
-    try:
-        _, timm_models = bootstrap_vim(vim_root)
-        create_model = getattr(timm_models, "create_model")
-        model = create_model(model_name, pretrained=False, num_classes=num_classes, img_size=image_size)
-        model.to(device)
-        logger.info("Built Vim model `%s` on %s", model_name, device)
-        return model, "official_vim"
-    except Exception as exc:
-        if not dry_run:
-            raise
-        logger.warning(
-            "Falling back to a local dry-run model because official Vim bootstrap failed: %s",
-            exc,
-        )
-        model = DryRunFallbackModel(image_size=image_size, num_classes=num_classes).to(device)
-        logger.info("Built local dry-run fallback model on %s", device)
-        return model, "dry_run_fallback"
+    create_model = getattr(timm_models, "create_model")
+    model = create_model(model_name, pretrained=False, num_classes=num_classes, img_size=image_size)
+    model.to(device)
+    logger.info("Built Vim model `%s` on %s", model_name, device)
+    return model
 
 
 def strip_prefix(state_dict: dict[str, Any]) -> dict[str, Any]:
@@ -354,28 +324,22 @@ def run() -> int:
 
     dry_run = bool(config["runtime"].get("dry_run", False))
     dataset, dataset_name = build_eval_dataset(config, dry_run=dry_run, logger=logger)
-    loader_num_workers = config["data"]["num_workers"]
-    if dry_run and loader_num_workers != 0:
-        logger.warning("Overriding num_workers=%d to 0 for dry-run stability.", loader_num_workers)
-        loader_num_workers = 0
-
     loader = DataLoader(
         dataset,
         batch_size=config["data"]["batch_size"],
         shuffle=False,
-        num_workers=loader_num_workers,
+        num_workers=config["data"]["num_workers"],
         pin_memory=device.type == "cuda",
     )
-    model, model_source = build_model(config, device, logger, dry_run=dry_run)
+    model = build_model(config, device, logger)
     checkpoint_info = load_checkpoint(model, config["paths"].get("checkpoint", ""), logger)
 
     logger.info("Run configuration: model_variant=%s", config["model"].get("variant", "unknown"))
     logger.info("checkpoint=%s", checkpoint_info["path"] or "<none>")
     logger.info("data_root=%s", resolve_path(config["data"].get("root", "")) or "<dry-run>")
     logger.info("dataset=%s dry_run=%s", dataset_name, dry_run)
-    logger.info("model_source=%s", model_source)
     logger.info("vim_root=%s", resolve_path(config["paths"].get("vim_root", "third_party/Vim")))
-    logger.info("device=%s batch_size=%d num_workers=%d", device, config["data"]["batch_size"], loader_num_workers)
+    logger.info("device=%s batch_size=%d num_workers=%d", device, config["data"]["batch_size"], config["data"]["num_workers"])
 
     metrics = evaluate(
         model=model,
@@ -394,7 +358,7 @@ def run() -> int:
             "dataset_name": dataset_name,
             "image_size": config["data"]["image_size"],
             "batch_size": config["data"]["batch_size"],
-            "num_workers": loader_num_workers,
+            "num_workers": config["data"]["num_workers"],
             "dry_run": dry_run,
         },
         "runtime": {
@@ -405,7 +369,6 @@ def run() -> int:
             "vim_root": resolve_path(config["paths"].get("vim_root", "third_party/Vim")),
         },
         "checkpoint": checkpoint_info,
-        "model_source": model_source,
         "metrics": metrics,
     }
     with metrics_path.open("w", encoding="utf-8") as handle:
