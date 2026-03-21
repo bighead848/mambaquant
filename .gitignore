@@ -1,2 +1,6 @@
 __pycache__/
 *.py[cod]
+results/analysis/*.pt
+results/analysis/*.pth
+results/analysis/*.npz
+results/logs/*.log

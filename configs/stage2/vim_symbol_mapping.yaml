@@ -1,0 +1,30 @@
+stage: stage2_symbol_mapping
+source:
+  vim_root: third_party/Vim
+  require_official_source: true
+  upstream_urls:
+    - https://github.com/hustvl/Vim/blob/main/vim/models_mamba.py
+    - https://github.com/state-spaces/mamba/blob/main/mamba_ssm/modules/mamba_simple.py
+    - https://github.com/state-spaces/mamba/blob/main/mamba_ssm/ops/selective_scan_interface.py
+
+runtime:
+  device: cpu
+  seed: 3407
+  dry_run: false
+  layer_index: 0
+  export_mode: stats-only
+  max_batches: 1
+
+reference_trace:
+  batch_size: 1
+  seq_len: 8
+  d_model: 192
+  expand: 2
+  d_state: 16
+  dt_rank: 12
+
+output:
+  dir: results/analysis
+  mapping_json: results/analysis/stage2_symbol_mapping.json
+  tensor_stats_json: results/analysis/stage2_tensor_stats.json
+  sample_tensor_path: results/analysis/stage2_sample_tensors.pt
