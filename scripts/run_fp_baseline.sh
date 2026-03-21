@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-echo "Stage 1 entrypoint placeholder: implement FP baseline evaluation before use." >&2
-exit 1
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+exec "$ROOT_DIR/scripts/run_vim_fp.sh" "$@"

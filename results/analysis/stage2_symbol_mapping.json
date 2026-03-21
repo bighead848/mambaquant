@@ -1,0 +1,125 @@
+{
+  "source_status": {
+    "vim_root": "/workspace/mambaquant/third_party/Vim",
+    "vim_root_exists": true,
+    "require_official_source": true,
+    "live_vim_import_available": false,
+    "full_official_checkout_available": false,
+    "notes": "Current environment does not contain a full official Vim checkout. Mapping is grounded in upstream source inspection notes and the exporter validates the official selective-scan equations via a local reference trace."
+  },
+  "upstream_evidence": {
+    "vim_models_mamba": {
+      "url": "https://github.com/hustvl/Vim/blob/main/vim/models_mamba.py",
+      "notes": [
+        "turn7view5: Vim imports Mamba from mamba_ssm.modules.mamba_simple.",
+        "turn7view0 / turn7view2: create_block builds Block(..., mixer_cls=partial(Mamba, ...)).",
+        "turn6view1: VisionMamba.layers is an nn.ModuleList of create_block(...).",
+        "turn6view0: VisionMamba forward loops over self.layers and calls hidden_states, residual = layer(...)."
+      ]
+    },
+    "mamba_simple": {
+      "url": "https://github.com/state-spaces/mamba/blob/main/mamba_ssm/modules/mamba_simple.py",
+      "notes": [
+        "turn2view1/4/5/6: in_proj, conv1d, x_proj, dt_proj, A_log, D are defined in __init__.",
+        "turn2view7/8 and turn3view0-6: forward constructs A, dt, B, C and calls selective_scan_fn(...)."
+      ]
+    },
+    "selective_scan_interface": {
+      "url": "https://github.com/state-spaces/mamba/blob/main/mamba_ssm/ops/selective_scan_interface.py",
+      "notes": [
+        "turn10view0-2: selective_scan_ref computes delta post-bias/softplus, deltaA, recurrent state x, and last_state.",
+        "turn10view1: deltaA = exp(einsum(delta, A)); x is updated each step and only last_state is returned natively."
+      ]
+    }
+  },
+  "symbols": [
+    {
+      "paper_symbol": "x_t",
+      "code_file": "mamba_ssm/modules/mamba_simple.py",
+      "class_name": "Mamba",
+      "method_name": "forward",
+      "code_variable_or_expression": "x (input to selective_scan_fn after conv/SiLU path)",
+      "shape_observation": "(B, d_inner, L) before per-time-step indexing; x_t corresponds to x[:, :, t] with shape (B, d_inner)",
+      "how_obtained": "native tensor",
+      "needed_for_next_stage": true,
+      "notes": "Produced just before x_proj(dt/B/C split) and passed as first positional arg into selective_scan_fn."
+    },
+    {
+      "paper_symbol": "\u0394_t",
+      "code_file": "mamba_ssm/modules/mamba_simple.py",
+      "class_name": "Mamba",
+      "method_name": "forward / selective_scan_ref",
+      "code_variable_or_expression": "dt after dt_proj.weight @ dt.t(), then selective_scan_ref applies delta_bias and softplus",
+      "shape_observation": "raw dt: (B, d_inner, L); effective \u0394_t after bias/softplus keeps same shape; \u0394_t at time t is (B, d_inner)",
+      "how_obtained": "native tensor, with post-processing inside selective_scan_ref",
+      "needed_for_next_stage": true,
+      "notes": "For PTQ-facing analysis, the meaningful discrete-time step is the post-bias, post-softplus delta used in recurrence."
+    },
+    {
+      "paper_symbol": "A",
+      "code_file": "mamba_ssm/modules/mamba_simple.py",
+      "class_name": "Mamba",
+      "method_name": "forward",
+      "code_variable_or_expression": "A = -torch.exp(self.A_log.float())",
+      "shape_observation": "(d_inner, d_state)",
+      "how_obtained": "derived from parameter self.A_log",
+      "needed_for_next_stage": true,
+      "notes": "This is the continuous parameter used before discretization."
+    },
+    {
+      "paper_symbol": "B_t",
+      "code_file": "mamba_ssm/modules/mamba_simple.py",
+      "class_name": "Mamba",
+      "method_name": "forward",
+      "code_variable_or_expression": "B = rearrange(B, '(b l) dstate -> b dstate l', l=seqlen).contiguous()",
+      "shape_observation": "(B, d_state, L); B_t is B[:, :, t] with shape (B, d_state)",
+      "how_obtained": "native tensor from x_proj split",
+      "needed_for_next_stage": true,
+      "notes": "selective_scan_ref expands B_t into deltaB_u during recurrence."
+    },
+    {
+      "paper_symbol": "C_t",
+      "code_file": "mamba_ssm/modules/mamba_simple.py",
+      "class_name": "Mamba",
+      "method_name": "forward",
+      "code_variable_or_expression": "C = rearrange(C, '(b l) dstate -> b dstate l', l=seqlen).contiguous()",
+      "shape_observation": "(B, d_state, L); C_t is C[:, :, t] with shape (B, d_state)",
+      "how_obtained": "native tensor from x_proj split",
+      "needed_for_next_stage": true,
+      "notes": "Used at each recurrence step to read out y_t from h_t."
+    },
+    {
+      "paper_symbol": "D",
+      "code_file": "mamba_ssm/modules/mamba_simple.py",
+      "class_name": "Mamba",
+      "method_name": "__init__ / forward",
+      "code_variable_or_expression": "self.D.float()",
+      "shape_observation": "(d_inner,)",
+      "how_obtained": "native parameter",
+      "needed_for_next_stage": true,
+      "notes": "Added as skip term in selective_scan_ref: out = y + u * D when D is present."
+    },
+    {
+      "paper_symbol": "A_t",
+      "code_file": "mamba_ssm/ops/selective_scan_interface.py",
+      "class_name": "n/a",
+      "method_name": "selective_scan_ref",
+      "code_variable_or_expression": "deltaA = torch.exp(torch.einsum('bdl,dn->bdln', delta, A)); A_t is deltaA[:, :, t]",
+      "shape_observation": "full deltaA: (B, d_inner, L, d_state); A_t at time t is (B, d_inner, d_state)",
+      "how_obtained": "derived expression from effective \u0394_t and continuous A",
+      "needed_for_next_stage": true,
+      "notes": "This is not stored as a parameter; it is the discrete transition actually used in the state update."
+    },
+    {
+      "paper_symbol": "h_t",
+      "code_file": "mamba_ssm/ops/selective_scan_interface.py",
+      "class_name": "n/a",
+      "method_name": "selective_scan_ref",
+      "code_variable_or_expression": "x inside the for-loop; whole sequence requires appending x after each recurrence update",
+      "shape_observation": "per-step h_t: (B, d_inner, d_state); stacked sequence needed for Stage 3 is (B, d_inner, L, d_state)",
+      "how_obtained": "needs extra exporter logic; official code only returns last_state when requested",
+      "needed_for_next_stage": true,
+      "notes": "This stage's extractor augments the reference recurrence to stack all per-step states without changing the underlying recurrence equation."
+    }
+  ]
+}

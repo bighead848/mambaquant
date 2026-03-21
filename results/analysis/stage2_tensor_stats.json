@@ -1,0 +1,125 @@
+{
+  "export_mode": "sample-tensor",
+  "layer_index": 0,
+  "source_status": {
+    "vim_root": "/workspace/mambaquant/third_party/Vim",
+    "vim_root_exists": true,
+    "require_official_source": true,
+    "live_vim_import_available": false,
+    "full_official_checkout_available": false,
+    "notes": "Current environment does not contain a full official Vim checkout. Mapping is grounded in upstream source inspection notes and the exporter validates the official selective-scan equations via a local reference trace."
+  },
+  "stats": {
+    "delta_t": {
+      "shape": [
+        1,
+        384,
+        8
+      ],
+      "dtype": "torch.float32",
+      "min": 0.0061645787209272385,
+      "max": 5.19157075881958,
+      "mean": 0.8795323371887207,
+      "std": 0.7629007697105408,
+      "has_nan": false,
+      "has_inf": false
+    },
+    "A": {
+      "shape": [
+        384,
+        16
+      ],
+      "dtype": "torch.float32",
+      "min": -29.311235427856445,
+      "max": -0.02118537761271,
+      "mean": -1.6600522994995117,
+      "std": 2.017904043197632,
+      "has_nan": false,
+      "has_inf": false
+    },
+    "B_t_sequence": {
+      "shape": [
+        1,
+        16,
+        8
+      ],
+      "dtype": "torch.float32",
+      "min": -2.832674264907837,
+      "max": 2.014427661895752,
+      "mean": -0.06645281612873077,
+      "std": 0.9702638983726501,
+      "has_nan": false,
+      "has_inf": false
+    },
+    "C_t_sequence": {
+      "shape": [
+        1,
+        16,
+        8
+      ],
+      "dtype": "torch.float32",
+      "min": -2.5636560916900635,
+      "max": 1.7730790376663208,
+      "mean": -0.14713914692401886,
+      "std": 0.9847902059555054,
+      "has_nan": false,
+      "has_inf": false
+    },
+    "D": {
+      "shape": [
+        384
+      ],
+      "dtype": "torch.float32",
+      "min": 1.0,
+      "max": 1.0,
+      "mean": 1.0,
+      "std": 0.0,
+      "has_nan": false,
+      "has_inf": false
+    },
+    "A_t_sequence": {
+      "shape": [
+        1,
+        384,
+        8,
+        16
+      ],
+      "dtype": "torch.float32",
+      "min": 1.3080465545485998e-24,
+      "max": 0.9996047019958496,
+      "mean": 0.5015656352043152,
+      "std": 0.31927868723869324,
+      "has_nan": false,
+      "has_inf": false
+    },
+    "h_t_sequence": {
+      "shape": [
+        1,
+        384,
+        8,
+        16
+      ],
+      "dtype": "torch.float32",
+      "min": -22.827884674072266,
+      "max": 16.168169021606445,
+      "mean": -0.004690284375101328,
+      "std": 1.2823930978775024,
+      "has_nan": false,
+      "has_inf": false
+    },
+    "last_state": {
+      "shape": [
+        1,
+        384,
+        16
+      ],
+      "dtype": "torch.float32",
+      "min": -14.76393985748291,
+      "max": 14.9563570022583,
+      "mean": 0.0029278546571731567,
+      "std": 1.418494701385498,
+      "has_nan": false,
+      "has_inf": false
+    }
+  }
+}
